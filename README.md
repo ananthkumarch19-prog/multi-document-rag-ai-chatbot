@@ -32,3 +32,5 @@ npm run dev
 Open `http://localhost:3000`, upload a PDF, and ask a question about a specific passage. Select a citation to open the original page.
 
 For a separately hosted frontend, set `NEXT_PUBLIC_API_URL` to the backend's HTTPS address before building. Set `ALLOWED_ORIGINS` on the backend to the frontend origin. Uploaded files and the vector index are shared by this app instance. Use non-sensitive sample documents on shared deployments.
+
+The API exposes `GET /` for process health and `GET /ready` to check whether the model and index can initialize. `FRONTEND_ORIGIN` can add a production frontend to the existing CORS allowlist.

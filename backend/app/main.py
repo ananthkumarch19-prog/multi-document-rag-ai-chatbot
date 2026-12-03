@@ -4,6 +4,8 @@ from typing import Annotated
 from fastapi import FastAPI, File, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse
+from google.genai.errors import APIError
 
 from app.pdf_ingest import process_uploaded_pdfs
 from app.rag_engine import get_rag_engine
@@ -29,6 +31,10 @@ app.mount("/files", StaticFiles(directory=UPLOAD_DIR), name="files")
 allowed_origins_str = os.getenv("ALLOWED_ORIGINS", "http://localhost:3000")
 allowed_origins = [origin.strip() for origin in allowed_origins_str.split(",") if origin.strip()]
 
+frontend_origin = os.getenv("FRONTEND_ORIGIN", "").strip().rstrip("/")
+if frontend_origin and frontend_origin not in allowed_origins:
+    allowed_origins.append(frontend_origin)
+
 # Wildcard '*' requires allow_credentials=False in CORS
 allow_credentials = True
 if "*" in allowed_origins:
@@ -41,6 +47,23 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(APIError)
+async def model_service_error(request, exc: APIError):
+    if "user location is not supported" in str(exc).lower():
+        detail = "Gemini is unavailable from this hosting location."
+    elif exc.code == 429:
+        detail = "Gemini quota is currently exhausted. Try again later."
+    else:
+        detail = "Gemini is unavailable. Check the backend model and credentials."
+    return JSONResponse(status_code=503, content={"detail": detail}, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/ready")
+def model_readiness():
+    get_rag_engine()
+    return {"status": "ok"}
 
 
 @app.get("/")

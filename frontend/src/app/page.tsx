@@ -46,6 +46,7 @@ export default function Home() {
   const [isUploading, setIsUploading] = useState(false);
   const [isThinking, setIsThinking] = useState(false);
   const [backendOnline, setBackendOnline] = useState<boolean | null>(null);
+  const [serviceMessage, setServiceMessage] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [selectedCitation, setSelectedCitation] = useState<Citation | null>(null);
@@ -62,11 +63,15 @@ export default function Home() {
         return;
       }
       try {
-        const res = await fetch(`${API_BASE}/`);
+        const res = await fetch(`${API_BASE}/ready`, { cache: "no-store" });
         if (res.ok) {
           const health = await res.json();
           setBackendOnline(health.status === "ok");
         } else {
+          if (res.status === 503) {
+            const status = await res.json();
+            if (typeof status.detail === "string") setServiceMessage(status.detail);
+          }
           setBackendOnline(false);
         }
       } catch {
@@ -301,7 +306,7 @@ export default function Home() {
             </span>
           ) : (
             <span className="flex items-center text-xs text-rose-400 bg-rose-500/10 px-3 py-1.5 rounded-xl border border-rose-500/20 font-medium shadow-sm">
-              <span className="w-1.5 h-1.5 rounded-full bg-rose-400 mr-2" /> {API_BASE ? "API disconnected" : "Hosted backend is not configured"}
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-400 mr-2" /> {serviceMessage || (API_BASE ? "API disconnected" : "Hosted backend is not configured")}
             </span>
           )}
         </div>

@@ -4,10 +4,8 @@ python-multipart
 python-dotenv
 PyPDF2
 chromadb
-llama-index
+llama-index-core
 llama-index-vector-stores-chroma
-llama-index-llms-openai
-llama-index-embeddings-openai
 pymupdf
 google-genai
 llama-index-llms-google-genai

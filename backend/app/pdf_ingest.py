@@ -2,13 +2,14 @@ import os
 from io import BytesIO
 from typing import List
 
-import fitz  # PyMuPDF
+import pymupdf as fitz
 from dotenv import load_dotenv
 from fastapi import UploadFile, HTTPException
 from google import genai
 from google.genai import types
 from llama_index.core import Document
 from PyPDF2 import PdfReader
+from PyPDF2.errors import PdfReadError
 
 load_dotenv()
 
@@ -71,6 +72,8 @@ async def process_uploaded_pdfs(files: List[UploadFile]) -> List[Document]:
     documents = []
 
     for file in files:
+        if not file.filename or any(c in file.filename for c in ("/", "\\", "\0", ":")):
+            raise HTTPException(400, "Provide a PDF filename without directory components.")
         if not file.filename.lower().endswith(".pdf"):
             raise HTTPException(
                 status_code=400,
@@ -79,16 +82,23 @@ async def process_uploaded_pdfs(files: List[UploadFile]) -> List[Document]:
 
         file_bytes = await file.read()
 
-        # Save PDF file to static directory
+        try:
+            pdf_reader = PdfReader(BytesIO(file_bytes))
+            if pdf_reader.is_encrypted:
+                raise HTTPException(400, "Upload an unencrypted PDF.")
+            pages = list(pdf_reader.pages)
+        except (PdfReadError, ValueError, OSError) as exc:
+            raise HTTPException(400, "Unable to read the uploaded PDF.") from exc
+
+        # Save the validated PDF for citation previews.
         file_path = os.path.join(UPLOAD_DIR, file.filename)
         with open(file_path, "wb") as f:
             f.write(file_bytes)
 
-        pdf_reader = PdfReader(BytesIO(file_bytes))
         pymupdf_doc = None
 
         try:
-            for page_index, page in enumerate(pdf_reader.pages):
+            for page_index, page in enumerate(pages):
                 raw_text = page.extract_text() or ""
                 page_text = clean_text(raw_text)
 

@@ -20,7 +20,8 @@ import {
   ExternalLink,
 } from "lucide-react";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001";
+const localPage = typeof window !== "undefined" && ["localhost", "127.0.0.1"].includes(window.location.hostname);
+const API_BASE = process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "") || (localPage ? "http://localhost:8001" : "");
 
 interface Citation {
   citation_id: string;
@@ -56,10 +57,15 @@ export default function Home() {
   // Check backend health and load documents from localStorage
   useEffect(() => {
     const checkBackend = async () => {
+      if (!API_BASE) {
+        setBackendOnline(false);
+        return;
+      }
       try {
         const res = await fetch(`${API_BASE}/`);
         if (res.ok) {
-          setBackendOnline(true);
+          const health = await res.json();
+          setBackendOnline(health.status === "ok");
         } else {
           setBackendOnline(false);
         }
@@ -295,7 +301,7 @@ export default function Home() {
             </span>
           ) : (
             <span className="flex items-center text-xs text-rose-400 bg-rose-500/10 px-3 py-1.5 rounded-xl border border-rose-500/20 font-medium shadow-sm">
-              <span className="w-1.5 h-1.5 rounded-full bg-rose-400 mr-2" /> API Disconnected
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-400 mr-2" /> {API_BASE ? "API disconnected" : "Hosted backend is not configured"}
             </span>
           )}
         </div>
@@ -359,7 +365,7 @@ export default function Home() {
 
                 <button
                   onClick={uploadFiles}
-                  disabled={isUploading}
+                  disabled={isUploading || !backendOnline}
                   className="w-full mt-2 bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-semibold py-2 px-3 rounded-lg shadow-lg shadow-indigo-500/10 text-xs flex items-center justify-center space-x-1.5 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 cursor-pointer"
                 >
                   {isUploading ? (
@@ -690,7 +696,7 @@ export default function Home() {
                               ChromaDB indexed
                             </span>
                             <a
-                              href={`${API_BASE}/files/${doc}`}
+                              href={`${API_BASE}/files/${encodeURIComponent(doc)}`}
                               target="_blank"
                               rel="noreferrer"
                               className="text-slate-500 hover:text-cyan-400 p-1 transition-colors"
@@ -757,7 +763,7 @@ export default function Home() {
                 <div className="relative w-full h-[320px] bg-slate-950 rounded-xl overflow-hidden border border-slate-800/80 shadow-2xl">
                   <iframe
                     key={`${selectedCitation.source_file}-${selectedCitation.page_number}`}
-                    src={`${API_BASE}/files/${selectedCitation.source_file}#page=${selectedCitation.page_number}`}
+                    src={`${API_BASE}/files/${encodeURIComponent(selectedCitation.source_file)}#page=${selectedCitation.page_number}`}
                     className="w-full h-full border-none"
                     title="PDF Page Preview"
                   />

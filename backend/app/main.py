@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.pdf_ingest import process_uploaded_pdfs
-from app.rag_engine import rag_engine
+from app.rag_engine import get_rag_engine
 from app.schemas import AskRequest, AskResponse, UploadResponse
 
 
@@ -58,6 +58,7 @@ async def upload_pdfs(
         File(description="Upload one or more PDF files"),
     ],
 ):
+    rag_engine = get_rag_engine()
     documents = await process_uploaded_pdfs(files)
     chunks_created = rag_engine.add_documents(documents)
 
@@ -72,4 +73,4 @@ async def upload_pdfs(
 
 @app.post("/ask", response_model=AskResponse)
 def ask_question(request: AskRequest):
-    return rag_engine.ask(request.question)
+    return get_rag_engine().ask(request.question)

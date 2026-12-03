@@ -1,6 +1,8 @@
 import os
+from functools import lru_cache
 from typing import List
 
+from fastapi import HTTPException
 import chromadb
 from dotenv import load_dotenv
 from llama_index.core import Settings, StorageContext, VectorStoreIndex
@@ -125,4 +127,8 @@ User question:
         )
 
 
-rag_engine = RAGEngine()
+@lru_cache(maxsize=1)
+def get_rag_engine() -> RAGEngine:
+    if not (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_GENAI_USE_VERTEXAI")):
+        raise HTTPException(503, "Configure Gemini credentials on the backend to index PDFs and answer questions.")
+    return RAGEngine()
